@@ -1,0 +1,89 @@
+{
+    "sub_tasks": [
+        {
+            "bullet_points": [
+                "Load the data from /Users/fvillaescusa/Library/CloudStorage/Dropbox/Denario/Brandeis/Fluids/data/system.npy.",
+                "Identify and label the variables: velocity components u, v, w (indices 0, 1, 2) and density rho (index 3).",
+                "Create the normalized density perturbation field: rho_prime = rho - 1.0.",
+                "Standardize the primary fields (u, v, w, rho_prime) by subtracting their global mean and dividing by their global standard deviation.",
+                "Print the calculated mean and standard deviation for each field to the console for verification.",
+                "Save the four standardized fields using descriptive filenames (e.g., standardized_u.npy).",
+                "Save the dictionary containing the mean and standard deviation for each field to a file (e.g., standardization_stats.npz) for potential inverse transformation later."
+            ],
+            "sub_task": "Data Preparation and Normalization",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Load the standardized fields from Step 1.",
+                "Spectral Method: For each variable and time slice, implement an FFT-based method to compute first (d/dx, d/dy, d/dz) and second (nabla^2) spatial derivatives.",
+                "WENO Method: For each variable and time slice, implement a 5th-order WENO scheme to compute the first spatial derivatives.",
+                "For a representative time and spatial slice, generate a figure with subplots to visually compare the outputs: First derivative (e.g., du/dx) from the spectral method vs. the WENO method; Second derivative (e.g., d^2u/dx^2) from the spectral method.",
+                "Ensure all plots are clearly labeled and saved to disk.",
+                "Save all computed derivative fields from both methods to disk for the next steps."
+            ],
+            "sub_task": "Spatial Derivative Computation and Comparative Visualization",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Load the standardized fields from Step 1.",
+                "To select points for validation plotting, identify a few coordinates from a visually smooth region and a few from a region with sharp spatial gradients.",
+                "For each variable at every spatial point, fit a 2nd-order polynomial to the 10 time slices.",
+                "Differentiate the fitted polynomials to calculate the temporal derivatives (du/dt, dv/dt, etc.) at each of the 10 time points.",
+                "Generate validation plots for the selected representative points, comparing the raw data against the fitted polynomial curves to confirm the fit quality.",
+                "Save the computed temporal derivative fields to disk."
+            ],
+            "sub_task": "Temporal Derivative Computation and Validation",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Load the first-order spatial derivatives from Step 2.",
+                "Compute the velocity divergence field, div(u), using both the spectral and WENO derivatives.",
+                "Identify spatial outlier locations by finding points where the velocity gradient magnitude is above the 99.9th percentile.",
+                "Calculate the L2 norm and maximum absolute value of div(u) for both schemes, reporting values for the entire domain and for the outlier regions separately.",
+                "Print a clear summary of these norms and statistics to the console.",
+                "Generate a single figure with subplots: a 2D slice of the divergence field for each scheme and a histogram comparing the distribution of divergence values. Save the figure to disk."
+            ],
+            "sub_task": "Benchmarking Spatial Derivative Schemes for Incompressibility",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Based on Step 4, select the best first-derivative scheme. Use spectral derivatives for second-order terms.",
+                "Construct the candidate feature library, including advection terms, viscous terms, a constant, and pressure/buoyancy proxies (gradients of rho_prime, kinetic energy, etc.).",
+                "Estimate the kinematic viscosity nu by performing separate linear regressions of du/dt vs nabla^2(u), dv/dt vs nabla^2(v), and dw/dt vs nabla^2(w).",
+                "Print the estimated nu for each component and the average value to the console.",
+                "Using the average nu, calculate the momentum equation residuals R_u, R_v, R_w.",
+                "Analyze the residuals by calculating their norms and visualizing their spatial distribution with heatmaps and histograms.",
+                "Save the complete library of candidate terms to disk."
+            ],
+            "sub_task": "Feature Library Construction and Preliminary Consistency Check",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Load the temporal derivatives (from Step 3) and the candidate feature library (from Step 5).",
+                "Create the three target vectors by flattening the du/dt, dv/dt, and dw/dt fields.",
+                "Assemble the feature matrix by flattening each candidate term into a column.",
+                "Standardize each column of the feature matrix independently to have zero mean and unit variance.",
+                "As a verification, calculate and print the mean and standard deviation of a few sample columns from the standardized matrix to confirm they are approximately 0 and 1.",
+                "Save the three target vectors and the final standardized feature matrix to disk."
+            ],
+            "sub_task": "Final Feature Set Generation for Equation Discovery",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Synthesize all quantitative results, plots, and statistics from the previous steps into a coherent Results section, referring to specific plots by their filenames.",
+                "Discuss the choice of a 2nd-order polynomial for temporal derivatives, referencing the validation plots (from Step 3) to demonstrate its effectiveness.",
+                "Present the benchmarking results for the spatial derivative schemes, using the divergence statistics and plots (from Step 4) to justify the selection of the superior method.",
+                "Report the component-wise and average estimated kinematic viscosity (from Step 5). Critically, interpret the momentum residual analysis, explaining how the magnitude and structure of the residuals (referencing plots from Step 5) provide strong evidence for an unmodeled pressure gradient.",
+                "Conclude by summarizing that a robust, physically-informed, and numerically stable feature library has been successfully generated and validated, rendering it ready for sparse regression."
+            ],
+            "sub_task": "Writing the Full Results Section",
+            "sub_task_agent": "researcher"
+        }
+    ]
+}

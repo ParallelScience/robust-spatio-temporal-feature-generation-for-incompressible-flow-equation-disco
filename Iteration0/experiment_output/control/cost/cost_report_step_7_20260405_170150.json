@@ -1,0 +1,42 @@
+[
+  {
+    "Agent": "researcher response evaluator",
+    "Cost ($)": 0.00385875,
+    "Prompt Tokens": 3447.0,
+    "Completion Tokens": 1998.0,
+    "Total Tokens": 5445.0,
+    "Model": "gemini-3.1-flash-lite-preview"
+  },
+  {
+    "Agent": "researcher",
+    "Cost ($)": 0.103846,
+    "Prompt Tokens": 32825.0,
+    "Completion Tokens": 3183.0,
+    "Total Tokens": 36008.0,
+    "Model": "gemini-3.1-pro-preview"
+  },
+  {
+    "Agent": "controller",
+    "Cost ($)": 0.060434,
+    "Prompt Tokens": 29341.0,
+    "Completion Tokens": 219.0,
+    "Total Tokens": 29560.0,
+    "Model": "gpt-4.1-2025-04-14"
+  },
+  {
+    "Agent": "control starter",
+    "Cost ($)": 0.004012,
+    "Prompt Tokens": 2002.0,
+    "Completion Tokens": 1.0,
+    "Total Tokens": 2003.0,
+    "Model": "gpt-4.1-2025-04-14"
+  },
+  {
+    "Agent": "Total",
+    "Cost ($)": 0.17215075,
+    "Prompt Tokens": 67615.0,
+    "Completion Tokens": 5401.0,
+    "Total Tokens": 73016.0,
+    "Model": NaN
+  }
+]

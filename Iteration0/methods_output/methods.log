@@ -1,0 +1,458 @@
+
+###### PROMPT BEGINS ########
+Human: You are provided with a data description and an idea for a scientific paper. Your task is to think about the methods to use in order to carry it out. If this is not first iteration, you will also be provided with the previous research plan along with some feedback on it. If this is the case, take into account the feedback provided when designing the new research plan.
+
+Follow these instructions:
+- generate a detailed description of the methodology that will be used to perform the research project.
+- The description should clearly outline the steps, techniques, and rationale derived from the exploratory data analysis (EDA).
+- The focus should be strictly on the methods and workflow for this specific project to be performed. **do not include** any discussion of future directions, future work, project extensions, or limitations.
+- The description should be written as if it were a senior researcher explaining to her research assistant how to perform the research necessary for this project.
+- Just provide the methods, do not add a sentence at the beginning saying showing your thinking process
+- Your report will be sent to coding agents. Thus, do not write code here.
+- The research plan should include no more than 8 steps. Each of these steps can have several substeps
+- If feedback is present, you are allowed to edit steps and also remove steps if they are not needed for new iterations
+
+Data description:
+We have collected some data from a physical system. The system resides on a periodic box of size L = 1 (in arbitrary units).
+
+The data is located in /Users/fvillaescusa/Library/CloudStorage/Dropbox/Denario/Brandeis/Fluids/data/system.npy
+
+The shape of the data is: (10, 4, 128, 128, 128)
+
+- The first index corresponds to different time slices
+- The Second index represents different variables of the simulation (velocity components (3) and density)
+- The remaining three indices label different spatial points (128^3)
+
+Your goal is to discover the underlying equation governing the spatial-temporal evolution of the system.
+
+Make lots of plots for your analysis.
+EDA Report:
+# Exploratory Data Analysis Synthesis Report
+
+**Role:** Senior Scientific Researcher
+**Subject:** Quantitative Synthesis and Modeling Implications of Physical System Data
+
+## 1. Quantitative Synthesis & Statistical Landscape
+
+An exhaustive exploratory data analysis (EDA) of the spatio-temporal fields has revealed distinct statistical signatures that characterize the system's dynamics. 
+
+**Variable Distributions and Identification:**
+The statistical moments strongly suggest the physical identities of the four variables. Variables 0, 1, and 2 exhibit zero-mean distributions ($μ ≈ 10^{-5}$) with standard deviations in the range of $σ ≈ 0.23 - 0.25$. These symmetric, zero-centered distributions are characteristic of velocity vector components ($u, v, w$) in a closed or periodic domain. Variable 3, conversely, has a global mean of exactly $1.0$ with a remarkably small standard deviation ($σ ≈ 0.002$), bounded between $0.983$ and $1.007$. This strictly positive, tightly constrained field is unambiguously the fluid density ($ρ$).
+
+**Temporal Evolution and Dissipation:**
+A critical temporal trend was discovered in the variance of the velocity components (Variables 0, 1, and 2). Over the 10 recorded time slices, the standard deviations of these variables monotonically decrease (e.g., Variable 0's standard deviation decays from $0.239$ at $t=0$ to $0.229$ at $t=9$). This monotonic reduction in variance is a direct physical signature of kinetic energy dissipation, indicating that the system is unforced and decaying over time.
+
+**Spectral Characteristics:**
+Time-averaged 1D Fast Fourier Transform (FFT) analysis reveals that the system's energy is highly concentrated in large-scale, low-wavenumber modes, though the distribution is highly anisotropic:
+*   **Variable 0:** Dominated by wavenumbers $k=(1, 2, 3)$ along the X, Y, and Z axes, respectively, containing up to 97.6% of the 1D spectral energy along the X-axis.
+*   **Variable 1:** Dominated by $k=(2, 1, 1)$, with 96.0% of the energy concentrated in the Y-axis fundamental mode.
+*   **Variable 2:** Dominated by $k=(1, 1, 1)$, with 98.4% of the energy in the Z-axis fundamental mode.
+*   **Variable 3 (Density):** Dominated by $k=(3, 1, 1)$.
+The lack of a broad, continuous power-law spectrum suggests the system is either in a laminar regime, a very early stage of transition, or represents a specific low-mode synthetic initial condition rather than fully developed isotropic turbulence.
+
+**Cross-Correlations:**
+The variables are largely uncorrelated globally. The only notable linear correlation is a slight negative correlation ($r = -0.15$) between Variable 0 and Variable 2. All other cross-variable correlations are negligible ($|r| < 0.07$).
+
+## 2. Data Health & Integrity
+
+**Global Cleanliness:**
+The engineer successfully loaded and processed the dataset. The data exhibits perfect structural integrity: there are zero missing values (NaNs), zero infinite values (Infs), and no duplicated time slices or variable arrays. The engineer correctly utilized <code>np.roll</code> to compute spatial gradients, properly respecting the periodic boundary conditions of the domain.
+
+**Outlier and Gradient Analysis:**
+While the data is clean of systemic errors, physical anomalies were detected:
+*   **Value Outliers:** Variables 0, 1, and 2 contain zero value outliers beyond $5σ$. However, Variable 3 (density) contains exactly 10,638 "low" outliers (values $>5σ$ below the mean).
+*   **Spatial Gradient Outliers:** An analysis of spatial gradient magnitudes ($\|\nabla f\|$) revealed a massive number of localized sharp gradients. Across all variables, there are between 25,000 and 36,000 instances where the local gradient exceeds the mean gradient by more than $5σ$. This indicates that while the energy is dominated by low wavenumbers, the fields are not perfectly smooth; localized sharp interfaces, shocks, or numerical Gibbs phenomena are present in the domain.
+
+## 3. Modeling Implications
+
+Based on the synthesized EDA findings, the following data treatments and modeling constraints must be applied by downstream agents:
+
+1.  **Incompressibility Assumption:** The density field (Variable 3) exhibits fluctuations on the order of $\Delta \u03C1 / \u03C1 \sim \mathcal{O}(10^{-3})$. This strongly implies the system is operating in a low Mach number, nearly incompressible regime. Downstream equation discovery should prioritize the incompressible Navier-Stokes equations (where $\nabla \cdot \mathbf{u} = 0$), or the Boussinesq approximation if the density fluctuations are coupled to a buoyancy term.
+2.  **Viscous Dissipation Term:** The observed monotonic decay in the variance of Variables 0, 1, and 2 mandates the inclusion of a dissipative term in the governing equations. The model must include a kinematic viscosity term ($ν \nabla^2 \mathbf{u}$) to account for this energy loss.
+3.  **Treatment of Spatial Gradients:** The presence of tens of thousands of spatial gradient outliers implies that standard central-difference numerical derivatives may introduce severe numerical artifacts or instabilities during the equation discovery phase. It is highly recommended that downstream modeling utilizes spectral derivatives (leveraging the periodic boundaries) or robust upwind/WENO schemes to compute spatial derivatives for the advection terms ($\mathbf{u} \cdot \nabla \mathbf{u}$).
+4.  **Feature Scaling:** Because the variance of the density field is four orders of magnitude smaller than the velocity fields, any regression-based equation discovery algorithm (e.g., SINDy) will likely suppress density-dependent terms unless the features are properly normalized. Variable 3 should be mean-subtracted ($\u03C1' = \u03C1 - 1.0$) and standardized prior to entering the feature library to ensure numerical conditioning.
+
+
+Idea:
+**Title**: Robust Spatio-Temporal Feature Generation for Incompressible Flow Equation Discovery
+
+The primary objective is to generate robust spatio-temporal features essential for discovering the governing equations of this decaying, nearly incompressible system. We will rigorously benchmark spectral and Weighted Essentially Non-Oscillatory (WENO) schemes for computing spatial derivatives of velocity components ($u, v, w$) and normalized density ($\rho' = \rho - 1.0$), leveraging the periodic domain and addressing localized sharp gradients. Crucially, temporal derivatives ($\partial u/\partial t$, $\partial v/\partial t$, $\partial w/\partial t$) will be estimated using local polynomial regression across the 10 time slices to mitigate noise from sparse temporal data. The stability and accuracy of both spatial and temporal derivative schemes will be quantified by evaluating the residual errors of candidate terms for the incompressible Navier-Stokes equations (advection, viscous dissipation, and the continuity constraint $\nabla \cdot \mathbf{u} = 0$). This assessment will specifically focus on error norms at the tens of thousands of identified spatial gradient outlier locations, ensuring the generated features yield a numerically stable and physically consistent identification of the underlying equations for this low Mach number, dissipative flow.
+
+Previous research plan:
+None
+
+Feedback on previous research plan:
+None
+
+
+Respond in this format:
+
+\\begin{METHODS}
+<METHODS>
+\\end{METHODS}
+
+In <METHODS> put the methods you have generated.
+
+###### PROMPT ENDS ########
+
+\begin{METHODS}
+Alright team, let's lay out the precise methodology for generating the robust spatio-temporal features needed to discover the governing equations of this system. Our EDA has provided critical insights, and we must leverage them meticulously.
+
+**Step 1: Data Preparation and Normalization**
+
+Our first task is to prepare the raw data for derivative computations and feature generation.
+
+*   **1.1 Variable Identification:** Clearly label the variables. Based on the EDA, Variable 0, 1, and 2 are the velocity components $u, v, w$ respectively. Variable 3 is the density $\rho$.
+*   **1.2 Density Normalization:** The density field $\rho$ has a mean of 1.0 and very small fluctuations. To ensure its contribution is not suppressed in subsequent modeling, we will create a normalized density perturbation field: $\rho' = \rho - 1.0$.
+*   **1.3 Feature Standardization:** To prevent numerical conditioning issues and ensure all features contribute equally to regression-based equation discovery, we will standardize all primary fields ($u, v, w, \rho'$). This involves subtracting the mean and dividing by the standard deviation for each field across all spatial points and time slices. Store the mean and standard deviation for each field for potential inverse transformation later.
+
+**Step 2: Spatial Derivative Computation - Spectral Method**
+
+Given the periodic boundary conditions, spectral methods offer high accuracy for derivatives. We will use this as our primary method for second derivatives and as a benchmark for first derivatives.
+
+*   **2.1 Implementation:** For each variable ($u, v, w, \rho'$) and each time slice, compute the first and second spatial derivatives along each Cartesian direction ($x, y, z$) using Fast Fourier Transforms (FFTs).
+    *   Transform the spatial field to Fourier space.
+    *   Multiply by $i k_x$, $i k_y$, $i k_z$ for first derivatives, and $-k_x^2$, $-k_y^2$, $-k_z^2$ for second derivatives, where $k$ are the wavenumbers. Remember to correctly handle the Nyquist frequency.
+    *   Inverse transform back to real space.
+*   **2.2 Operator Calculation:** From these basic derivatives, construct the necessary vector operators:
+    *   Gradient of scalar fields: $\nabla u = (\partial u/\partial x, \partial u/\partial y, \partial u/\partial z)$ (and similarly for $v, w, \rho'$).
+    *   Divergence of velocity: $\nabla \cdot \mathbf{u} = \partial u/\partial x + \partial v/\partial y + \partial w/\partial z$.
+    *   Laplacian of vector fields: $\nabla^2 \mathbf{u} = (\nabla^2 u, \nabla^2 v, \nabla^2 w)$.
+    *   Advection term: $(\mathbf{u} \cdot \nabla) \mathbf{u} = (u \partial u/\partial x + v \partial u/\partial y + w \partial u/\partial z, \dots)$.
+
+**Step 3: Spatial Derivative Computation - WENO Scheme**
+
+The EDA highlighted numerous sharp gradient outliers. While spectral methods are accurate globally, WENO schemes are designed to handle such discontinuities robustly for first derivatives, particularly for advection terms.
+
+*   **3.1 Implementation:** For each variable ($u, v, w, \rho'$) and each time slice, implement a 5th-order Weighted Essentially Non-Oscillatory (WENO) scheme to compute the first spatial derivatives along each Cartesian direction ($\partial/\partial x, \partial/\partial y, \partial/\partial z$).
+    *   Ensure the scheme correctly applies periodic boundary conditions.
+    *   Focus on the first derivatives as WENO is primarily for these. We will rely on spectral methods for second derivatives.
+*   **3.2 Advection Term Construction:** Using the WENO-computed first derivatives, construct the advection term $(\mathbf{u} \cdot \nabla) \mathbf{u}$.
+
+**Step 4: Temporal Derivative Computation**
+
+With only 10 time slices, direct finite differencing will be noisy. We will use a more robust approach.
+
+*   **4.1 Local Polynomial Regression:** For each spatial point $(x, y, z)$ and for each variable ($u, v, w, \rho'$), fit a low-order polynomial (e.g., 2nd or 3rd order) to the 10 time slices.
+    *   The polynomial will be of the form $f(t) = a_0 + a_1 t + a_2 t^2 (+ a_3 t^3)$.
+    *   The temporal derivative at each time point $t_i$ will then be $\partial f/\partial t |_{t_i} = a_1 + 2 a_2 t_i (+ 3 a_3 t_i^2)$.
+*   **4.2 Derivative Extraction:** Extract the temporal derivatives ($\partial u/\partial t, \partial v/\partial t, \partial w/\partial t, \partial \rho'/\partial t$) at each of the 10 original time points. This method will smooth out noise inherent in sparse temporal data.
+
+**Step 5: Benchmarking Spatial Derivative Schemes for Incompressibility**
+
+Before building the full feature library, we must select the most appropriate scheme for first spatial derivatives, especially considering the incompressibility constraint.
+
+*   **5.1 Divergence Calculation:** For each time slice, compute the divergence of the velocity field, $\nabla \cdot \mathbf{u}$, using both the spectral method (from Step 2) and the WENO-based first derivatives (from Step 3).
+*   **5.2 Error Quantification:**
+    *   Calculate the L2 norm and the maximum absolute value of $\nabla \cdot \mathbf{u}$ across the entire domain for both schemes and all time slices.
+    *   Crucially, identify the spatial gradient outlier locations (as determined in the EDA report) and quantify the L2 norm and maximum absolute value of $\nabla \cdot \mathbf{u}$ specifically within these regions for both schemes.
+*   **5.3 Scheme Selection:** Compare the error metrics. The scheme that yields a significantly smaller divergence (closer to zero) across the domain, and particularly within the sharp gradient regions, will be selected for computing all first spatial derivatives for the final feature library. This ensures the incompressibility constraint is best satisfied by our generated features.
+
+**Step 6: Feature Library Construction**
+
+With our chosen spatial derivative scheme and computed temporal derivatives, we can now build the comprehensive library of candidate terms.
+
+*   **6.1 Target Variables:** The target variables for equation discovery will be the temporal derivatives: $\partial u/\partial t$, $\partial v/\partial t$, $\partial w/\partial t$.
+*   **6.2 Candidate Terms:** Generate a library of potential terms for the right-hand side of the momentum equations. This will include:
+    *   **Linear Terms:** Viscous terms (e.g., $\nabla^2 u$, $\nabla^2 v$, $\nabla^2 w$), and potentially terms involving $\rho'$ (e.g., $\partial \rho'/\partial x$).
+    *   **Non-linear Terms:** Advection terms (e.g., $u \partial u/\partial x$, $v \partial u/\partial y$, $w \partial u/\partial z$, and all permutations for $v$ and $w$ components).
+    *   **Cross-Terms:** Products of variables and their derivatives (e.g., $u \rho'$, $\rho' \partial u/\partial x$).
+    *   **Constant Term:** Include a constant term to account for any potential mean offsets or unmodeled forces.
+*   **6.3 Feature Matrix Assembly:** Organize these candidate terms into a feature matrix $\mathbf{\Theta}$, where each column is a candidate term evaluated at every spatial point and time slice.
+
+**Step 7: Preliminary Equation Term Evaluation and Consistency Check**
+
+Before full equation discovery, we will perform a preliminary check on the consistency of the generated features with the expected physics.
+
+*   **7.1 Momentum Balance Check:** For each velocity component (e.g., $u$), evaluate the balance of the known physical terms: $\partial u/\partial t + (\mathbf{u} \cdot \nabla) u - \nu \nabla^2 u$.
+    *   We will use a placeholder value for kinematic viscosity $\nu$ (e.g., 0.01 or 0.001) to estimate the viscous term.
+    *   Calculate the residual $R_u = \partial u/\partial t + (\mathbf{u} \cdot \nabla) u - \nu \nabla^2 u$.
+*   **7.2 Residual Analysis:**
+    *   Quantify the L2 norm and maximum absolute value of $R_u, R_v, R_w$ across the entire domain and specifically within the identified spatial gradient outlier locations.
+    *   A small residual indicates that our generated features are consistent with the expected form of the Navier-Stokes equations, even without explicitly modeling pressure. This step serves as a final validation of the robustness of our derivative computations.
+
+**Step 8: Final Feature Set Generation for Equation Discovery**
+
+The final output of this project phase will be the data structures ready for a sparse regression algorithm.
+
+*   **8.1 Target Vectors:** Create three separate target vectors: $\mathbf{\dot{u}} = \text{vec}(\partial u/\partial t)$, $\mathbf{\dot{v}} = \text{vec}(\partial v/\partial t)$, and $\mathbf{\dot{w}} = \text{vec}(\partial w/\partial t)$, where 'vec' denotes flattening the spatio-temporal data into a single vector.
+*   **8.2 Feature Matrix:** Generate the final feature matrix $\mathbf{\Theta}$ (from Step 6.3), ensuring all terms are standardized (mean-subtracted and divided by standard deviation) to maintain numerical stability during sparse regression. This matrix will be identical for all three momentum equations.
+*   **8.3 Output Format:** The output will be the target vectors and the feature matrix, ready for input into a sparse regression algorithm (e.g., SINDy) to identify the coefficients of the governing equations.
+
+This systematic approach ensures we generate high-quality, robust features that account for the system's specific characteristics, from its near-incompressibility to the presence of sharp gradients and sparse temporal data.
+\end{METHODS}
+
+
+###### PROMPT BEGINS ########
+Human: You are provided with a data description, an idea, a research plan to carry out the idea, and some suggestions to improve the research plan. 
+- Your tasks is to improve the current research plan taking into account the suggestions, if they make sense. 
+- Do not write code in the research plan. 
+- Another agent will take your report and will write code according to it. 
+- The research plan should include no more than 8 steps. Each of these steps can have several substeps.
+
+Data description:
+We have collected some data from a physical system. The system resides on a periodic box of size L = 1 (in arbitrary units).
+
+The data is located in /Users/fvillaescusa/Library/CloudStorage/Dropbox/Denario/Brandeis/Fluids/data/system.npy
+
+The shape of the data is: (10, 4, 128, 128, 128)
+
+- The first index corresponds to different time slices
+- The Second index represents different variables of the simulation (velocity components (3) and density)
+- The remaining three indices label different spatial points (128^3)
+
+Your goal is to discover the underlying equation governing the spatial-temporal evolution of the system.
+
+Make lots of plots for your analysis.
+
+EDA Report:
+# Exploratory Data Analysis Synthesis Report
+
+**Role:** Senior Scientific Researcher
+**Subject:** Quantitative Synthesis and Modeling Implications of Physical System Data
+
+## 1. Quantitative Synthesis & Statistical Landscape
+
+An exhaustive exploratory data analysis (EDA) of the spatio-temporal fields has revealed distinct statistical signatures that characterize the system's dynamics. 
+
+**Variable Distributions and Identification:**
+The statistical moments strongly suggest the physical identities of the four variables. Variables 0, 1, and 2 exhibit zero-mean distributions ($μ ≈ 10^{-5}$) with standard deviations in the range of $σ ≈ 0.23 - 0.25$. These symmetric, zero-centered distributions are characteristic of velocity vector components ($u, v, w$) in a closed or periodic domain. Variable 3, conversely, has a global mean of exactly $1.0$ with a remarkably small standard deviation ($σ ≈ 0.002$), bounded between $0.983$ and $1.007$. This strictly positive, tightly constrained field is unambiguously the fluid density ($ρ$).
+
+**Temporal Evolution and Dissipation:**
+A critical temporal trend was discovered in the variance of the velocity components (Variables 0, 1, and 2). Over the 10 recorded time slices, the standard deviations of these variables monotonically decrease (e.g., Variable 0's standard deviation decays from $0.239$ at $t=0$ to $0.229$ at $t=9$). This monotonic reduction in variance is a direct physical signature of kinetic energy dissipation, indicating that the system is unforced and decaying over time.
+
+**Spectral Characteristics:**
+Time-averaged 1D Fast Fourier Transform (FFT) analysis reveals that the system's energy is highly concentrated in large-scale, low-wavenumber modes, though the distribution is highly anisotropic:
+*   **Variable 0:** Dominated by wavenumbers $k=(1, 2, 3)$ along the X, Y, and Z axes, respectively, containing up to 97.6% of the 1D spectral energy along the X-axis.
+*   **Variable 1:** Dominated by $k=(2, 1, 1)$, with 96.0% of the energy concentrated in the Y-axis fundamental mode.
+*   **Variable 2:** Dominated by $k=(1, 1, 1)$, with 98.4% of the energy in the Z-axis fundamental mode.
+*   **Variable 3 (Density):** Dominated by $k=(3, 1, 1)$.
+The lack of a broad, continuous power-law spectrum suggests the system is either in a laminar regime, a very early stage of transition, or represents a specific low-mode synthetic initial condition rather than fully developed isotropic turbulence.
+
+**Cross-Correlations:**
+The variables are largely uncorrelated globally. The only notable linear correlation is a slight negative correlation ($r = -0.15$) between Variable 0 and Variable 2. All other cross-variable correlations are negligible ($|r| < 0.07$).
+
+## 2. Data Health & Integrity
+
+**Global Cleanliness:**
+The engineer successfully loaded and processed the dataset. The data exhibits perfect structural integrity: there are zero missing values (NaNs), zero infinite values (Infs), and no duplicated time slices or variable arrays. The engineer correctly utilized <code>np.roll</code> to compute spatial gradients, properly respecting the periodic boundary conditions of the domain.
+
+**Outlier and Gradient Analysis:**
+While the data is clean of systemic errors, physical anomalies were detected:
+*   **Value Outliers:** Variables 0, 1, and 2 contain zero value outliers beyond $5σ$. However, Variable 3 (density) contains exactly 10,638 "low" outliers (values $>5σ$ below the mean).
+*   **Spatial Gradient Outliers:** An analysis of spatial gradient magnitudes ($\|\nabla f\|$) revealed a massive number of localized sharp gradients. Across all variables, there are between 25,000 and 36,000 instances where the local gradient exceeds the mean gradient by more than $5σ$. This indicates that while the energy is dominated by low wavenumbers, the fields are not perfectly smooth; localized sharp interfaces, shocks, or numerical Gibbs phenomena are present in the domain.
+
+## 3. Modeling Implications
+
+Based on the synthesized EDA findings, the following data treatments and modeling constraints must be applied by downstream agents:
+
+1.  **Incompressibility Assumption:** The density field (Variable 3) exhibits fluctuations on the order of $\Delta \u03C1 / \u03C1 \sim \mathcal{O}(10^{-3})$. This strongly implies the system is operating in a low Mach number, nearly incompressible regime. Downstream equation discovery should prioritize the incompressible Navier-Stokes equations (where $\nabla \cdot \mathbf{u} = 0$), or the Boussinesq approximation if the density fluctuations are coupled to a buoyancy term.
+2.  **Viscous Dissipation Term:** The observed monotonic decay in the variance of Variables 0, 1, and 2 mandates the inclusion of a dissipative term in the governing equations. The model must include a kinematic viscosity term ($ν \nabla^2 \mathbf{u}$) to account for this energy loss.
+3.  **Treatment of Spatial Gradients:** The presence of tens of thousands of spatial gradient outliers implies that standard central-difference numerical derivatives may introduce severe numerical artifacts or instabilities during the equation discovery phase. It is highly recommended that downstream modeling utilizes spectral derivatives (leveraging the periodic boundaries) or robust upwind/WENO schemes to compute spatial derivatives for the advection terms ($\mathbf{u} \cdot \nabla \mathbf{u}$).
+4.  **Feature Scaling:** Because the variance of the density field is four orders of magnitude smaller than the velocity fields, any regression-based equation discovery algorithm (e.g., SINDy) will likely suppress density-dependent terms unless the features are properly normalized. Variable 3 should be mean-subtracted ($\u03C1' = \u03C1 - 1.0$) and standardized prior to entering the feature library to ensure numerical conditioning.
+
+Idea:
+**Title**: Robust Spatio-Temporal Feature Generation for Incompressible Flow Equation Discovery
+
+The primary objective is to generate robust spatio-temporal features essential for discovering the governing equations of this decaying, nearly incompressible system. We will rigorously benchmark spectral and Weighted Essentially Non-Oscillatory (WENO) schemes for computing spatial derivatives of velocity components ($u, v, w$) and normalized density ($\rho' = \rho - 1.0$), leveraging the periodic domain and addressing localized sharp gradients. Crucially, temporal derivatives ($\partial u/\partial t$, $\partial v/\partial t$, $\partial w/\partial t$) will be estimated using local polynomial regression across the 10 time slices to mitigate noise from sparse temporal data. The stability and accuracy of both spatial and temporal derivative schemes will be quantified by evaluating the residual errors of candidate terms for the incompressible Navier-Stokes equations (advection, viscous dissipation, and the continuity constraint $\nabla \cdot \mathbf{u} = 0$). This assessment will specifically focus on error norms at the tens of thousands of identified spatial gradient outlier locations, ensuring the generated features yield a numerically stable and physically consistent identification of the underlying equations for this low Mach number, dissipative flow.
+
+Current research plan:
+Alright team, let's lay out the precise methodology for generating the robust spatio-temporal features needed to discover the governing equations of this system. Our EDA has provided critical insights, and we must leverage them meticulously.
+
+**Step 1: Data Preparation and Normalization**
+
+Our first task is to prepare the raw data for derivative computations and feature generation.
+
+*   **1.1 Variable Identification:** Clearly label the variables. Based on the EDA, Variable 0, 1, and 2 are the velocity components $u, v, w$ respectively. Variable 3 is the density $\rho$.
+*   **1.2 Density Normalization:** The density field $\rho$ has a mean of 1.0 and very small fluctuations. To ensure its contribution is not suppressed in subsequent modeling, we will create a normalized density perturbation field: $\rho' = \rho - 1.0$.
+*   **1.3 Feature Standardization:** To prevent numerical conditioning issues and ensure all features contribute equally to regression-based equation discovery, we will standardize all primary fields ($u, v, w, \rho'$). This involves subtracting the mean and dividing by the standard deviation for each field across all spatial points and time slices. Store the mean and standard deviation for each field for potential inverse transformation later.
+
+**Step 2: Spatial Derivative Computation - Spectral Method**
+
+Given the periodic boundary conditions, spectral methods offer high accuracy for derivatives. We will use this as our primary method for second derivatives and as a benchmark for first derivatives.
+
+*   **2.1 Implementation:** For each variable ($u, v, w, \rho'$) and each time slice, compute the first and second spatial derivatives along each Cartesian direction ($x, y, z$) using Fast Fourier Transforms (FFTs).
+    *   Transform the spatial field to Fourier space.
+    *   Multiply by $i k_x$, $i k_y$, $i k_z$ for first derivatives, and $-k_x^2$, $-k_y^2$, $-k_z^2$ for second derivatives, where $k$ are the wavenumbers. Remember to correctly handle the Nyquist frequency.
+    *   Inverse transform back to real space.
+*   **2.2 Operator Calculation:** From these basic derivatives, construct the necessary vector operators:
+    *   Gradient of scalar fields: $\nabla u = (\partial u/\partial x, \partial u/\partial y, \partial u/\partial z)$ (and similarly for $v, w, \rho'$).
+    *   Divergence of velocity: $\nabla \cdot \mathbf{u} = \partial u/\partial x + \partial v/\partial y + \partial w/\partial z$.
+    *   Laplacian of vector fields: $\nabla^2 \mathbf{u} = (\nabla^2 u, \nabla^2 v, \nabla^2 w)$.
+    *   Advection term: $(\mathbf{u} \cdot \nabla) \mathbf{u} = (u \partial u/\partial x + v \partial u/\partial y + w \partial u/\partial z, \dots)$.
+
+**Step 3: Spatial Derivative Computation - WENO Scheme**
+
+The EDA highlighted numerous sharp gradient outliers. While spectral methods are accurate globally, WENO schemes are designed to handle such discontinuities robustly for first derivatives, particularly for advection terms.
+
+*   **3.1 Implementation:** For each variable ($u, v, w, \rho'$) and each time slice, implement a 5th-order Weighted Essentially Non-Oscillatory (WENO) scheme to compute the first spatial derivatives along each Cartesian direction ($\partial/\partial x, \partial/\partial y, \partial/\partial z$).
+    *   Ensure the scheme correctly applies periodic boundary conditions.
+    *   Focus on the first derivatives as WENO is primarily for these. We will rely on spectral methods for second derivatives.
+*   **3.2 Advection Term Construction:** Using the WENO-computed first derivatives, construct the advection term $(\mathbf{u} \cdot \nabla) \mathbf{u}$.
+
+**Step 4: Temporal Derivative Computation**
+
+With only 10 time slices, direct finite differencing will be noisy. We will use a more robust approach.
+
+*   **4.1 Local Polynomial Regression:** For each spatial point $(x, y, z)$ and for each variable ($u, v, w, \rho'$), fit a low-order polynomial (e.g., 2nd or 3rd order) to the 10 time slices.
+    *   The polynomial will be of the form $f(t) = a_0 + a_1 t + a_2 t^2 (+ a_3 t^3)$.
+    *   The temporal derivative at each time point $t_i$ will then be $\partial f/\partial t |_{t_i} = a_1 + 2 a_2 t_i (+ 3 a_3 t_i^2)$.
+*   **4.2 Derivative Extraction:** Extract the temporal derivatives ($\partial u/\partial t, \partial v/\partial t, \partial w/\partial t, \partial \rho'/\partial t$) at each of the 10 original time points. This method will smooth out noise inherent in sparse temporal data.
+
+**Step 5: Benchmarking Spatial Derivative Schemes for Incompressibility**
+
+Before building the full feature library, we must select the most appropriate scheme for first spatial derivatives, especially considering the incompressibility constraint.
+
+*   **5.1 Divergence Calculation:** For each time slice, compute the divergence of the velocity field, $\nabla \cdot \mathbf{u}$, using both the spectral method (from Step 2) and the WENO-based first derivatives (from Step 3).
+*   **5.2 Error Quantification:**
+    *   Calculate the L2 norm and the maximum absolute value of $\nabla \cdot \mathbf{u}$ across the entire domain for both schemes and all time slices.
+    *   Crucially, identify the spatial gradient outlier locations (as determined in the EDA report) and quantify the L2 norm and maximum absolute value of $\nabla \cdot \mathbf{u}$ specifically within these regions for both schemes.
+*   **5.3 Scheme Selection:** Compare the error metrics. The scheme that yields a significantly smaller divergence (closer to zero) across the domain, and particularly within the sharp gradient regions, will be selected for computing all first spatial derivatives for the final feature library. This ensures the incompressibility constraint is best satisfied by our generated features.
+
+**Step 6: Feature Library Construction**
+
+With our chosen spatial derivative scheme and computed temporal derivatives, we can now build the comprehensive library of candidate terms.
+
+*   **6.1 Target Variables:** The target variables for equation discovery will be the temporal derivatives: $\partial u/\partial t$, $\partial v/\partial t$, $\partial w/\partial t$.
+*   **6.2 Candidate Terms:** Generate a library of potential terms for the right-hand side of the momentum equations. This will include:
+    *   **Linear Terms:** Viscous terms (e.g., $\nabla^2 u$, $\nabla^2 v$, $\nabla^2 w$), and potentially terms involving $\rho'$ (e.g., $\partial \rho'/\partial x$).
+    *   **Non-linear Terms:** Advection terms (e.g., $u \partial u/\partial x$, $v \partial u/\partial y$, $w \partial u/\partial z$, and all permutations for $v$ and $w$ components).
+    *   **Cross-Terms:** Products of variables and their derivatives (e.g., $u \rho'$, $\rho' \partial u/\partial x$).
+    *   **Constant Term:** Include a constant term to account for any potential mean offsets or unmodeled forces.
+*   **6.3 Feature Matrix Assembly:** Organize these candidate terms into a feature matrix $\mathbf{\Theta}$, where each column is a candidate term evaluated at every spatial point and time slice.
+
+**Step 7: Preliminary Equation Term Evaluation and Consistency Check**
+
+Before full equation discovery, we will perform a preliminary check on the consistency of the generated features with the expected physics.
+
+*   **7.1 Momentum Balance Check:** For each velocity component (e.g., $u$), evaluate the balance of the known physical terms: $\partial u/\partial t + (\mathbf{u} \cdot \nabla) u - \nu \nabla^2 u$.
+    *   We will use a placeholder value for kinematic viscosity $\nu$ (e.g., 0.01 or 0.001) to estimate the viscous term.
+    *   Calculate the residual $R_u = \partial u/\partial t + (\mathbf{u} \cdot \nabla) u - \nu \nabla^2 u$.
+*   **7.2 Residual Analysis:**
+    *   Quantify the L2 norm and maximum absolute value of $R_u, R_v, R_w$ across the entire domain and specifically within the identified spatial gradient outlier locations.
+    *   A small residual indicates that our generated features are consistent with the expected form of the Navier-Stokes equations, even without explicitly modeling pressure. This step serves as a final validation of the robustness of our derivative computations.
+
+**Step 8: Final Feature Set Generation for Equation Discovery**
+
+The final output of this project phase will be the data structures ready for a sparse regression algorithm.
+
+*   **8.1 Target Vectors:** Create three separate target vectors: $\mathbf{\dot{u}} = \text{vec}(\partial u/\partial t)$, $\mathbf{\dot{v}} = \text{vec}(\partial v/\partial t)$, and $\mathbf{\dot{w}} = \text{vec}(\partial w/\partial t)$, where 'vec' denotes flattening the spatio-temporal data into a single vector.
+*   **8.2 Feature Matrix:** Generate the final feature matrix $\mathbf{\Theta}$ (from Step 6.3), ensuring all terms are standardized (mean-subtracted and divided by standard deviation) to maintain numerical stability during sparse regression. This matrix will be identical for all three momentum equations.
+*   **8.3 Output Format:** The output will be the target vectors and the feature matrix, ready for input into a sparse regression algorithm (e.g., SINDy) to identify the coefficients of the governing equations.
+
+This systematic approach ensures we generate high-quality, robust features that account for the system's specific characteristics, from its near-incompressibility to the presence of sharp gradients and sparse temporal data.
+
+Suggestions:
+
+
+        Suggestion #1:
+        content='Here are a few suggestions to further enhance the research plan:\n\n1.  **Refine Temporal Derivative Order and Validation (Step 4.1):**\n    *   **Current:** "fit a low-order polynomial (e.g., 2nd or 3rd order)"\n    *   **Suggestion:** Specify a default choice and add a validation step. With only 10 time slices, a 2nd-order polynomial (quadratic fit) generally offers a good balance between capturing temporal trends and avoiding overfitting or spurious oscillations when derivatives are taken.\n        *   **Revised Step 4.1:** "For each spatial point $(x, y, z)$ and for each variable ($u, v, w, \\rho\'$), fit a **2nd-order polynomial** to the 10 time slices. A 2nd-order fit provides a good balance between capturing temporal trends and avoiding overfitting with sparse data. As a validation, **plot the polynomial fits against the raw data for a representative sample of spatial points** to visually confirm the quality of the fit and the smoothness of the extracted derivatives."\n\n2.  **Estimate Kinematic Viscosity ($\\nu$) for Consistency Check (Step 7.1):**\n    *   **Current:** "We will use a placeholder value for kinematic viscosity $\\nu$ (e.g., 0.01 or 0.001)"\n    *   **Suggestion:** Instead of an arbitrary placeholder, perform a preliminary estimation of $\\nu$ from the data. This will make the consistency check more physically informed.\n        *   **Revised Step 7.1:** "For each velocity component (e.g., $u$), evaluate the balance of the known physical terms: $\\partial u/\\partial t + (\\mathbf{u} \\cdot \\nabla) u - \\nu \\nabla^2 u$. To obtain a more physically informed value for $\\nu$, we will **preliminarily estimate the kinematic viscosity**. Assuming that the viscous term is a dominant dissipative mechanism, we can perform a **simple linear regression of $\\partial u/\\partial t$ against $\\nabla^2 u$ (and similarly for $v, w$) across the entire domain and all time slices**. The average slope obtained from these regressions will serve as an initial estimate for $\\nu$ for this consistency check."\n\n3.  **Explicitly Address Pressure Gradient and Boussinesq Terms in Feature Library (Step 6.2):**\n    *   **Current:** "Linear Terms: Viscous terms (e.g., $\\nabla^2 u$, $\\nabla^2 v$, $\\nabla^2 w$), and potentially terms involving $\\rho\'$ (e.g., $\\partial \\rho\'/\\partial x$)."\n    *   **Suggestion:** The EDA report explicitly mentions considering the Boussinesq approximation and the incompressible Navier-Stokes equations, which fundamentally include a pressure gradient. The plan should explicitly include terms that can represent these effects.\n        *   **Revised Step 6.2 (Candidate Terms):** Expand the list of candidate terms to explicitly account for the pressure gradient and potential buoyancy effects:\n            *   **Pressure Gradient / Buoyancy Terms:** Include spatial gradients of the normalized density: $\\partial \\rho\'/\\partial x$, $\\partial \\rho\'/\\partial y$, $\\partial \\rho\'/\\partial z$. These terms can act as proxies for pressure gradients in an incompressible flow or represent buoyancy forces. If a specific direction for gravity is assumed (e.g., the z-axis, which is common in fluid systems), a direct buoyancy term like $g \\rho\'$ (where $g$ is a constant to be learned by the sparse regression) should be included in the corresponding momentum equation (e.g., for $\\partial w/\\partial t$). The sparse regression will determine if these terms are significant and their coefficients.\n\nThese suggestions aim to make the plan more robust by refining the handling of sparse temporal data, providing a more physically grounded preliminary parameter estimation, and ensuring that fundamental fluid dynamics terms like pressure gradients and buoyancy are explicitly considered in the feature library.' additional_kwargs={} response_metadata={} id='b2a61bb3-4885-45fc-8f7d-24da9afc9c85'
+
+
+
+        Suggestion #2:
+        content='The research plan is well-structured, detailed, and effectively leverages the insights from the EDA report, particularly regarding robust derivative computation and handling sharp gradients. However, to fully align with the goal of discovering the "underlying equation governing the spatial-temporal evolution" and the explicit mention of "incompressible Navier-Stokes equations" in the EDA and idea, the plan could be improved by explicitly addressing the pressure gradient term.\n\nHere are a few suggestions to enhance the plan:\n\n1.  **Explicitly Address the Pressure Gradient Term in the Feature Library:**\n    The incompressible Navier-Stokes momentum equation includes a pressure gradient term ($-\\frac{1}{\\rho}\\nabla P$). Since pressure is not a directly measured variable, SINDy cannot identify it unless appropriate features are provided. The current plan implicitly calculates this term as a residual in Step 7.1. To enable SINDy to potentially discover this term, it\'s crucial to include features that could represent it.\n    *   **Suggestion:** In **Step 6.2 (Candidate Terms)**, add a new sub-bullet titled "Pressure Gradient Proxy Terms". Explain that since pressure is not directly measured, we will include gradients of scalar invariants of the flow field that could potentially represent the pressure gradient. Examples include:\n        *   Gradients of kinetic energy: $\\nabla (u^2+v^2+w^2)$ (i.e., $\\partial (u^2+v^2+w^2)/\\partial x$, $\\partial (u^2+v^2+w^2)/\\partial y$, etc.)\n        *   Gradients of density perturbation squared: $\\nabla (\\rho\'^2)$ (i.e., $\\partial (\\rho\'^2)/\\partial x$, etc.)\n        *   Gradients of other physically relevant scalar combinations of $u, v, w, \\rho\'$.\n    This provides SINDy with a richer set of features to potentially identify the pressure gradient term, which is fundamental to incompressible flow dynamics.\n\n2.  **Clarify the Interpretation of the Momentum Balance Check (Step 7):**\n    Step 7 is an excellent diagnostic step. However, its connection to the pressure term can be made more explicit. The residual calculated in Step 7.1, $R_u = \\partial u/\\partial t + (\\mathbf{u} \\cdot \\nabla) u - \\nu \\nabla^2 u$, is precisely the pressure gradient term (scaled by $1/\\rho$) if the Navier-Stokes equations are assumed to hold.\n    *   **Suggestion:** In **Step 7.1 (Momentum Balance Check)**, explicitly state that the calculated residuals ($R_u, R_v, R_w$) represent the pressure gradient terms (scaled by $1/\\rho$) if the incompressible Navier-Stokes equations are the true governing equations.\n    *   **Suggestion:** In **Step 7.2 (Residual Analysis)**, add a point to interpret the magnitude and spatial distribution of these residuals. A significant non-zero residual would confirm the presence of a substantial pressure gradient, thereby reinforcing the need for appropriate pressure gradient proxy terms in the feature library (as suggested in point 1). This step then serves not just as a validation of derivative computations, but also as a direct diagnostic for the importance of the unmeasured pressure term.\n\n3.  **Clarify the Standardization Process for Derived Features:**\n    The plan correctly identifies the need for standardization in Step 1.3 for primary fields and again in Step 8.2 for the final feature matrix. To avoid ambiguity and ensure numerical stability for sparse regression, it\'s beneficial to explicitly distinguish these two steps.\n    *   **Suggestion:** In **Step 1.3 (Feature Standardization)**, clarify that this initial standardization applies to the *raw input fields* ($u, v, w, \\rho\'$) before any derivative computations.\n    *   **Suggestion:** In **Step 8.2 (Feature Matrix)**, explicitly state that *all generated candidate terms* in the feature matrix $\\mathbf{\\Theta}$ (e.g., $u \\partial u/\\partial x$, $\\nabla^2 u$, $\\nabla (u^2+v^2+w^2)$, etc.) will be standardized *independently* (mean-subtracted and divided by their own standard deviations across all spatio-temporal points) before being assembled into the final feature matrix. This ensures that each derived feature contributes equally to the regression process, regardless of its magnitude or units.\n\nThese suggestions aim to make the plan even more robust and explicit, particularly concerning the fundamental pressure term in incompressible fluid dynamics, without making it overly complicated.' additional_kwargs={} response_metadata={} id='8bb89c1f-97db-419a-bc2b-6fe50030dd64'
+
+
+
+        Suggestion #3:
+        content='Here are some suggestions to improve the research plan:\n\n1.  **Explicitly Address Pressure Gradient Term in Feature Library:**\n    The current plan aims to discover the momentum equations, but pressure is not a measured variable. The standard incompressible Navier-Stokes equations include a pressure gradient term (e.g., $-(1/\\rho) \\nabla P$). To enable the discovery of this term, explicitly add a strategy for handling it in **Step 6.2 (Candidate Terms)**.\n    *   **Suggestion:** Add a bullet point under "Candidate Terms" like:\n        "**Pressure Gradient Candidates:** Since pressure is not a measured variable, we will include gradients of various scalar fields as potential candidates for the pressure gradient term. These could include $\\nabla \\rho\'$, $\\nabla (\\mathbf{u} \\cdot \\mathbf{u})$, $\\nabla (\\nabla \\cdot \\mathbf{u})$, and other combinations of the primary variables and their derivatives. This allows the sparse regression algorithm to potentially identify a functional form or proxy for the pressure gradient."\n\n2.  **Clarify Interpretation of Residuals in Consistency Check:**\n    In **Step 7 (Preliminary Equation Term Evaluation and Consistency Check)**, the residual $R_u = \\partial u/\\partial t + (\\mathbf{u} \\cdot \\nabla) u - \\nu \\nabla^2 u$ is calculated. For incompressible Navier-Stokes, this residual should ideally correspond to $-(1/\\rho) \\partial P/\\partial x$.\n    *   **Suggestion:** In **Step 7.1 (Momentum Balance Check)**, add a sentence: "The calculated residual $R_u$ (and similarly $R_v, R_w$) represents the unmodeled terms, which, in the context of incompressible Navier-Stokes, would primarily correspond to the pressure gradient term (scaled by density)." This clarifies the physical meaning of the residual.\n\n3.  **Specify Plotting for Analysis Steps:**\n    The overall goal emphasizes making lots of plots. While the code agent will implement them, the plan should suggest specific plots for the analysis steps to guide the interpretation.\n    *   **Suggestion:** In **Step 5.2 (Error Quantification)**, add: "Visualize the divergence fields ($\\nabla \\cdot \\mathbf{u}$) for both spectral and WENO schemes using spatial heatmaps or contour plots, particularly focusing on the identified sharp gradient regions. Also, generate histograms of the divergence values to compare their distributions."\n    *   **Suggestion:** In **Step 7.2 (Residual Analysis)**, add: "Visualize the spatial distribution of the residuals ($R_u, R_v, R_w$) using heatmaps. Generate histograms of these residuals to understand their magnitude and distribution across the domain and within outlier regions."\n\n4.  **Refine Temporal Derivative Polynomial Order and Scope:**\n    In **Step 4.1 (Local Polynomial Regression)**, clarify the "local" aspect for 10 time slices.\n    *   **Suggestion:** Modify **Step 4.1** to: "For each spatial point $(x, y, z)$ and for each variable ($u, v, w, \\rho\'$), fit a single low-order polynomial (e.g., 2nd or 3rd order) to all 10 time slices. The choice of polynomial order will be determined empirically (e.g., by evaluating fit quality or using a simple heuristic like the lowest order that captures the trend without overfitting)."\n\n5.  **Address Nyquist Frequency in Spectral Derivatives:**\n    In **Step 2.1 (Implementation)**, explicitly mention how to handle the Nyquist frequency for accurate derivative computation.\n    *   **Suggestion:** In **Step 2.1**, add: "When computing derivatives in Fourier space, ensure correct handling of the Nyquist frequency component (e.g., setting its derivative to zero for real-valued functions or using appropriate shifting conventions)."' additional_kwargs={} response_metadata={} id='651f6a42-5782-4d40-a787-f65bbce29465'
+
+
+
+**Respond in this format**:
+
+\\begin{METHODS}
+<METHODS>
+\\end{METHODS}
+
+In <METHODS> put the new research methodology. Reply with the new research methodology, no preamble or comment at the very beginning (e.g. alright team...).
+
+###### PROMPT ENDS ########
+
+\begin{METHODS}
+**Step 1: Data Preparation and Normalization**
+
+Our first task is to prepare the raw data for derivative computations and feature generation.
+
+*   **1.1 Variable Identification:** Clearly label the variables. Based on the EDA, Variable 0, 1, and 2 are the velocity components $u, v, w$ respectively. Variable 3 is the density $\rho$.
+*   **1.2 Density Normalization:** The density field $\rho$ has a mean of 1.0 and very small fluctuations. To ensure its contribution is not suppressed in subsequent modeling, we will create a normalized density perturbation field: $\rho' = \rho - 1.0$.
+*   **1.3 Feature Standardization:** To prevent numerical conditioning issues and ensure all features contribute equally to regression-based equation discovery, we will standardize all primary fields ($u, v, w, \rho'$). This initial standardization applies to the *raw input fields* before any derivative computations. This involves subtracting the mean and dividing by the standard deviation for each field across all spatial points and time slices. Store the mean and standard deviation for each field for potential inverse transformation later.
+
+**Step 2: Spatial Derivative Computation - Spectral Method**
+
+Given the periodic boundary conditions, spectral methods offer high accuracy for derivatives. We will use this as our primary method for second derivatives and as a benchmark for first derivatives.
+
+*   **2.1 Implementation:** For each variable ($u, v, w, \rho'$) and each time slice, compute the first and second spatial derivatives along each Cartesian direction ($x, y, z$) using Fast Fourier Transforms (FFTs).
+    *   Transform the spatial field to Fourier space.
+    *   Multiply by $i k_x$, $i k_y$, $i k_z$ for first derivatives, and $-k_x^2$, $-k_y^2$, $-k_z^2$ for second derivatives, where $k$ are the wavenumbers. When computing derivatives in Fourier space, ensure correct handling of the Nyquist frequency component (e.g., setting its derivative to zero for real-valued functions or using appropriate shifting conventions).
+    *   Inverse transform back to real space.
+*   **2.2 Operator Calculation:** From these basic derivatives, construct the necessary vector operators:
+    *   Gradient of scalar fields: $\nabla u = (\partial u/\partial x, \partial u/\partial y, \partial u/\partial z)$ (and similarly for $v, w, \rho'$).
+    *   Divergence of velocity: $\nabla \cdot \mathbf{u} = \partial u/\partial x + \partial v/\partial y + \partial w/\partial z$.
+    *   Laplacian of vector fields: $\nabla^2 \mathbf{u} = (\nabla^2 u, \nabla^2 v, \nabla^2 w)$.
+    *   Advection term: $(\mathbf{u} \cdot \nabla) \mathbf{u} = (u \partial u/\partial x + v \partial u/\partial y + w \partial u/\partial z, \dots)$.
+
+**Step 3: Spatial Derivative Computation - WENO Scheme**
+
+The EDA highlighted numerous sharp gradient outliers. While spectral methods are accurate globally, WENO schemes are designed to handle such discontinuities robustly for first derivatives, particularly for advection terms.
+
+*   **3.1 Implementation:** For each variable ($u, v, w, \rho'$) and each time slice, implement a 5th-order Weighted Essentially Non-Oscillatory (WENO) scheme to compute the first spatial derivatives along each Cartesian direction ($\partial/\partial x, \partial/\partial y, \partial/\partial z$).
+    *   Ensure the scheme correctly applies periodic boundary conditions.
+    *   Focus on the first derivatives as WENO is primarily for these. We will rely on spectral methods for second derivatives.
+*   **3.2 Advection Term Construction:** Using the WENO-computed first derivatives, construct the advection term $(\mathbf{u} \cdot \nabla) \mathbf{u}$.
+
+**Step 4: Temporal Derivative Computation**
+
+With only 10 time slices, direct finite differencing will be noisy. We will use a more robust approach.
+
+*   **4.1 Local Polynomial Regression:** For each spatial point $(x, y, z)$ and for each variable ($u, v, w, \rho'$), fit a **2nd-order polynomial** to all 10 time slices. A 2nd-order fit provides a good balance between capturing temporal trends and avoiding overfitting with sparse data. As a validation, **plot the polynomial fits against the raw data for a representative sample of spatial points** to visually confirm the quality of the fit and the smoothness of the extracted derivatives.
+*   **4.2 Derivative Extraction:** Extract the temporal derivatives ($\partial u/\partial t, \partial v/\partial t, \partial w/\partial t, \partial \rho'/\partial t$) at each of the 10 original time points. This method will smooth out noise inherent in sparse temporal data.
+
+**Step 5: Benchmarking Spatial Derivative Schemes for Incompressibility**
+
+Before building the full feature library, we must select the most appropriate scheme for first spatial derivatives, especially considering the incompressibility constraint.
+
+*   **5.1 Divergence Calculation:** For each time slice, compute the divergence of the velocity field, $\nabla \cdot \mathbf{u}$, using both the spectral method (from Step 2) and the WENO-based first derivatives (from Step 3).
+*   **5.2 Error Quantification:**
+    *   Calculate the L2 norm and the maximum absolute value of $\nabla \cdot \mathbf{u}$ across the entire domain for both schemes and all time slices.
+    *   Crucially, identify the spatial gradient outlier locations (as determined in the EDA report) and quantify the L2 norm and maximum absolute value of $\nabla \cdot \mathbf{u}$ specifically within these regions for both schemes.
+    *   **Visualize the divergence fields ($\nabla \cdot \mathbf{u}$) for both spectral and WENO schemes using spatial heatmaps or contour plots, particularly focusing on the identified sharp gradient regions. Also, generate histograms of the divergence values to compare their distributions.**
+*   **5.3 Scheme Selection:** Compare the error metrics. The scheme that yields a significantly smaller divergence (closer to zero) across the domain, and particularly within the sharp gradient regions, will be selected for computing all first spatial derivatives for the final feature library. This ensures the incompressibility constraint is best satisfied by our generated features.
+
+**Step 6: Feature Library Construction**
+
+With our chosen spatial derivative scheme and computed temporal derivatives, we can now build the comprehensive library of candidate terms.
+
+*   **6.1 Target Variables:** The target variables for equation discovery will be the temporal derivatives: $\partial u/\partial t$, $\partial v/\partial t$, $\partial w/\partial t$.
+*   **6.2 Candidate Terms:** Generate a library of potential terms for the right-hand side of the momentum equations. This will include:
+    *   **Linear Terms:** Viscous terms (e.g., $\nabla^2 u$, $\nabla^2 v$, $\nabla^2 w$).
+    *   **Non-linear Terms:** Advection terms (e.g., $u \partial u/\partial x$, $v \partial u/\partial y$, $w \partial u/\partial z$, and all permutations for $v$ and $w$ components).
+    *   **Cross-Terms:** Products of variables and their derivatives (e.g., $u \rho'$, $\rho' \partial u/\partial x$).
+    *   **Pressure and Buoyancy Related Terms:** Since pressure is not a directly measured variable, and the EDA suggests near-incompressibility and potential Boussinesq effects, we will include various spatial gradients of scalar fields as potential candidates for pressure gradients or buoyancy forces. These include:
+        *   Gradients of normalized density: $\partial \rho'/\partial x$, $\partial \rho'/\partial y$, $\partial \rho'/\partial z$. These can represent buoyancy forces or components of the pressure gradient.
+        *   Gradients of kinetic energy: $\partial (u^2+v^2+w^2)/\partial x$, $\partial (u^2+v^2+w^2)/\partial y$, $\partial (u^2+v^2+w^2)/\partial z$.
+        *   Gradients of density perturbation squared: $\partial (\rho'^2)/\partial x$, $\partial (\rho'^2)/\partial y$, $\partial (\rho'^2)/\partial z$.
+        *   Gradients of divergence: $\partial (\nabla \cdot \mathbf{u})/\partial x$, $\partial (\nabla \cdot \mathbf{u})/\partial y$, $\partial (\nabla \cdot \mathbf{u})/\partial z$.
+        *   If a specific direction for gravity is assumed (e.g., the z-axis, common in fluid systems), a direct buoyancy term like $g \rho'$ (where $g$ is a constant to be learned) should be included in the corresponding momentum equation (e.g., for $\partial w/\partial t$).
+    *   **Constant Term:** Include a constant term to account for any potential mean offsets or unmodeled forces.
+*   **6.3 Feature Matrix Assembly:** Organize these candidate terms into a feature matrix $\mathbf{\Theta}$, where each column is a candidate term evaluated at every spatial point and time slice.
+
+**Step 7: Preliminary Equation Term Evaluation and Consistency Check**
+
+Before full equation discovery, we will perform a preliminary check on the consistency of the generated features with the expected physics.
+
+*   **7.1 Momentum Balance Check:** For each velocity component (e.g., $u$), evaluate the balance of the known physical terms: $\partial u/\partial t + (\mathbf{u} \cdot \nabla) u - \nu \nabla^2 u$. To obtain a more physically informed value for $\nu$, we will **preliminarily estimate the kinematic viscosity** by performing a **simple linear regression of $\partial u/\partial t$ against $\nabla^2 u$ (and similarly for $v, w$) across the entire domain and all time slices**. The average slope obtained from these regressions will serve as an initial estimate for $\nu$ for this consistency check. The calculated residual $R_u = \partial u/\partial t + (\mathbf{u} \cdot \nabla) u - \nu \nabla^2 u$ (and similarly $R_v, R_w$) represents the unmodeled terms, which, in the context of incompressible Navier-Stokes, would primarily correspond to the pressure gradient term (scaled by density).
+*   **7.2 Residual Analysis:**
+    *   Quantify the L2 norm and maximum absolute value of $R_u, R_v, R_w$ across the entire domain and specifically within the identified spatial gradient outlier locations.
+    *   **Visualize the spatial distribution of the residuals ($R_u, R_v, R_w$) using heatmaps. Generate histograms of these residuals to understand their magnitude and distribution across the domain and within outlier regions. A significant non-zero residual would confirm the presence of a substantial pressure gradient, thereby reinforcing the need for appropriate pressure gradient proxy terms in the feature library.** This step serves as a final validation of the robustness of our derivative computations and a diagnostic for the importance of the unmeasured pressure term.
+
+**Step 8: Final Feature Set Generation for Equation Discovery**
+
+The final output of this project phase will be the data structures ready for a sparse regression algorithm.
+
+*   **8.1 Target Vectors:** Create three separate target vectors: $\mathbf{\dot{u}} = \text{vec}(\partial u/\partial t)$, $\mathbf{\dot{v}} = \text{vec}(\partial v/\partial t)$, and $\mathbf{\dot{w}} = \text{vec}(\partial w/\partial t)$, where 'vec' denotes flattening the spatio-temporal data into a single vector.
+*   **8.2 Feature Matrix:** Generate the final feature matrix $\mathbf{\Theta}$ (from Step 6.3), ensuring **all generated candidate terms** (e.g., $u \partial u/\partial x$, $\nabla^2 u$, $\nabla (u^2+v^2+w^2)$, etc.) are standardized **independently** (mean-subtracted and divided by their own standard deviations across all spatio-temporal points) to maintain numerical stability during sparse regression. This ensures that each derived feature contributes equally to the regression process, regardless of its magnitude or units. This matrix will be identical for all three momentum equations.
+*   **8.3 Output Format:** The output will be the target vectors and the feature matrix, ready for input into a sparse regression algorithm (e.g., SINDy) to identify the coefficients of the governing equations.
+\end{METHODS}
+

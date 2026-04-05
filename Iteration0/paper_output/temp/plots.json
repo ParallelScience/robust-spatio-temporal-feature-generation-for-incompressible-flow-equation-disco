@@ -1,0 +1,27 @@
+{
+  "image0": {
+    "key": "image0",
+    "name": "step_3_temporal_fit_sharp_2_20260405_165212.png",
+    "caption": "Quadratic temporal fits for the standardized velocity components ($u, v, w$) and density perturbation ($\\rho'$) at a sharp-gradient spatial point. The plots show the raw, standardized data (blue markers) across 10 time slices and their corresponding second-order polynomial fits (orange lines). This illustrates the high accuracy of the local polynomial regression method in capturing temporal dynamics, even with sparse data and sharp gradients, which is essential for robust temporal derivative estimation in the feature library construction."
+  },
+  "image1": {
+    "key": "image1",
+    "name": "step_4_divergence_benchmark_1_20260405_165519.png",
+    "caption": "Spatial maps of the velocity divergence ($\\nabla \\cdot \\mathbf{u}$) at a mid-plane for t=0, computed using the spectral method (left) and the 5th-order Weighted Essentially Non-Oscillatory (WENO5) scheme (middle), demonstrate strong qualitative agreement. The right panel presents the global distribution of divergence values across all spatio-temporal points for both methods. The spectral method yields a distribution more tightly centered around zero, indicating its superior adherence to the incompressibility constraint for the nearly incompressible flow and justifying its selection for computing all spatial derivatives in the feature library."
+  },
+  "image2": {
+    "key": "image2",
+    "name": "step_5_residuals_1_20260405_165847.png",
+    "caption": "Spatial heatmaps (left column) and corresponding distributions (right column) of the momentum residuals $R\\_u$, $R\\_v$, and $R\\_w$ at $t=0$ and a mid-z plane. The heatmaps display distinct, coherent, and non-random spatial structures for each residual component, which were computed using an estimated kinematic viscosity. This observation provides unequivocal evidence that the unmeasured pressure gradient is a dominant, active component of the system's dynamics, thereby necessitating the inclusion of appropriate proxy terms in the feature library."
+  },
+  "image3": {
+    "key": "image3",
+    "name": "step_3_temporal_fit_smooth_1_20260405_165212.png",
+    "caption": "This figure illustrates the application of local quadratic polynomial regression to the standardized velocity components ($u, v, w$) and density perturbation ($\\rho'$) at a representative smooth spatial point. The blue markers represent the raw, temporally sparse data points, while the orange lines show the fitted second-order polynomials. This approach effectively captures the temporal evolution of the fields across the 10 available time slices, demonstrating its utility in mitigating temporal sparsity and enabling robust estimation of temporal derivatives for subsequent feature library construction."
+  },
+  "image4": {
+    "key": "image4",
+    "name": "step_2_derivative_comparison_1_20260405_165028.png",
+    "caption": "This figure presents spatial derivatives of the velocity component $u$ at a mid-plane ($z$ mid) and initial time ($t=0$), crucial for constructing the spatio-temporal feature library. The left and middle panels display the first derivative $\\partial u/\\partial x$ computed using the spectral method and the 5th-order Weighted Essentially Non-Oscillatory (WENO5) scheme, respectively. Their strong qualitative agreement visually supports the benchmarking analysis for spatial derivative schemes. The right panel shows the second derivative $\\partial^2 u/\\partial x^2$ obtained via the spectral method, illustrating the spatial patterns of higher-order derivatives used in the feature library."
+  }
+}

@@ -1,0 +1,20 @@
+\documentclass[]{article}
+
+\usepackage{amsmath}
+\usepackage{multirow}
+\usepackage{natbib}
+\usepackage{graphicx} 
+
+
+\begin{document}
+
+The discovery of governing equations from observational data represents a transformative paradigm in scientific research, offering the potential to uncover fundamental physical laws and build predictive models for complex systems. In fluid dynamics, where phenomena are often described by intricate partial differential equations, data-driven approaches hold particular promise for systems where underlying physics are partially understood, or where traditional modeling proves computationally intractable.
+
+Despite this transformative potential, applying data-driven equation discovery to complex fluid systems faces significant hurdles. These include the inherent sparsity and noise in experimental or simulation data, the presence of unobserved but crucial physical variables, and the need to accurately capture localized features such as sharp gradients. This study addresses these critical challenges within the context of a decaying, nearly incompressible fluid system. Our dataset, comprising three-dimensional velocity and density fields on a $128^3$ periodic domain across only 10 time slices, exemplifies these difficulties. Specifically, the severe temporal sparsity necessitates robust methods for estimating temporal derivatives, while the presence of localized sharp spatial gradients demands derivative schemes that can maintain accuracy without introducing spurious oscillations. Furthermore, the absence of direct measurements for key variables, such as pressure, requires the careful construction of physically informed proxy terms to ensure a complete and consistent representation of the underlying dynamics.
+
+To overcome these obstacles and generate a robust set of spatio-temporal features essential for reliable equation discovery, we employ a multi-faceted approach. For the estimation of temporal derivatives, which are particularly susceptible to noise given the sparse temporal sampling, we utilize second-order local polynomial regression. This method is applied independently at each spatial point across all available time slices, effectively smoothing out noise and providing stable derivative estimates. For spatial derivatives, which must accurately capture both smooth regions and localized sharp gradients, we rigorously benchmark two distinct methodologies: spectral methods, known for their high accuracy on periodic domains, and a 5th-order Weighted Essentially Non-Oscillatory (WENO5) scheme, specifically designed for robust handling of discontinuities. The selection between these schemes for first-order spatial derivatives is critically guided by their adherence to the incompressibility constraint, $\nabla \cdot \mathbf{u} = 0$, ensuring physical consistency of the velocity field.
+
+Following the robust computation of derivatives, a comprehensive feature library is constructed. This library includes standard terms such as advection and viscous dissipation, alongside a diverse array of proxy terms for unmeasured pressure gradients and buoyancy forces. The necessity and composition of these proxy terms are informed by a preliminary momentum residual analysis, which quantifies the contribution of known physical terms and highlights the magnitude and spatial coherence of the unmodeled forces. To ensure numerical stability and prevent any single feature from dominating the subsequent sparse regression process, all primary fields and generated candidate features are independently standardized. The outcome of this work is a meticulously prepared and optimally conditioned feature matrix and target temporal derivative vectors, poised for the subsequent application of sparse regression techniques to uncover the governing equations of this complex fluid system.
+
+\end{document}
+                

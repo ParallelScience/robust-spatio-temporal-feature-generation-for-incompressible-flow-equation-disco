@@ -1,0 +1,63 @@
+\documentclass[]{article}
+
+\usepackage{amsmath}
+\usepackage{multirow}
+\usepackage{natbib}
+\usepackage{graphicx} 
+
+
+\begin{document}
+
+\subsection{Dataset description}
+The dataset utilized in this study comprises three-dimensional velocity components, denoted as $\mathbf{u} = (u, v, w)$, and the density field, $\rho$. These fields are defined on a $128^3$ periodic spatial domain and are available across 10 discrete time slices. The system under investigation represents a decaying, nearly incompressible fluid, characterized by localized sharp spatial gradients.
+
+\subsection{Data preparation and normalization}
+To prepare the raw data for subsequent analysis, the density field $\rho$ was first transformed into a normalized density perturbation field, $\rho'$, defined as $\rho' = \rho - 1.0$. This transformation ensures that small density fluctuations, indicative of a nearly incompressible regime, are appropriately represented. Subsequently, all primary fields ($u, v, w, \rho'$) were independently standardized. This process involved subtracting the mean and dividing by the standard deviation for each field across all spatial points and time slices, resulting in fields with a mean of zero and a standard deviation of one. This initial standardization mitigates numerical conditioning issues for downstream analyses.
+
+\subsection{Temporal derivative estimation}
+Given the extreme sparsity of the temporal data (only 10 time slices), robust estimation of temporal derivatives ($\partial u/\partial t, \partial v/\partial t, \partial w/\partial t, \partial \rho'/\partial t$) was critical. For each individual spatial grid point, a second-order (quadratic) polynomial was fitted to the time series of each variable across all 10 available time slices. This local polynomial regression approach effectively smoothed out noise inherent in sparse temporal data. The temporal derivatives were then extracted by evaluating the derivative of these fitted polynomials at the original time points. The accuracy of this method was quantitatively assessed by computing the Root Mean Square Error (RMSE) of the polynomial fits against the raw data at representative spatial locations, encompassing both smooth and sharp gradient regions of the flow.
+
+\subsection{Spatial derivative computation and benchmarking}
+First and second-order spatial derivatives for all primary fields were computed. For first-order spatial derivatives, two distinct methodologies were rigorously benchmarked:
+\begin{itemize}
+    \item \textbf{Spectral methods:} Leveraging the periodic boundary conditions of the domain, spatial derivatives were computed using Fast Fourier Transforms (FFTs). First derivatives along a direction $j$ were obtained by multiplying the Fourier transform of the field by $i k_j$ (where $k_j$ is the wavenumber), and second derivatives by multiplying by $-k_j^2$. The result was then inverse-transformed back to real space.
+    \item \textbf{5th-order Weighted Essentially Non-Oscillatory (WENO5) scheme:} This finite difference scheme was implemented to robustly handle localized sharp spatial gradients without introducing spurious oscillations.
+\end{itemize}
+The selection of the optimal scheme for first spatial derivatives was critically guided by its adherence to the incompressibility constraint, $\nabla \cdot \mathbf{u} = 0$. The divergence of the velocity field, $\nabla \cdot \mathbf{u} = \partial u/\partial x + \partial v/\partial y + \partial w/\partial z$, was computed using first derivatives from both the spectral and WENO5 schemes. The performance of each scheme was quantified by calculating the Root Mean Square (RMS) error and the maximum absolute error of $\nabla \cdot \mathbf{u}$ across the entire domain. Based on this benchmarking, the spectral method was selected for computing all spatial derivatives in the final feature library due to its marginal superiority in satisfying the incompressibility constraint.
+
+Using the selected spectral method, the following key vector operators were constructed for the feature library:
+\begin{itemize}
+    \item Advection terms: The components of $(\mathbf{u} \cdot \nabla) \mathbf{u}$, such as $u \partial u/\partial x + v \partial u/\partial y + w \partial u/\partial z$.
+    \item Laplacian of velocity: $\nabla^2 \mathbf{u} = (\nabla^2 u, \nabla^2 v, \nabla^2 w)$.
+    \item Gradients of scalar fields: $\nabla \rho'$, $\nabla (u^2+v^2+w^2)$, $\nabla (\rho'^2)$, and $\nabla (\nabla \cdot \mathbf{u})$.
+\end{itemize}
+
+\subsection{Feature library construction}
+A comprehensive feature library, denoted as $\mathbf{\Theta}$, was constructed to serve as candidate terms for the right-hand side of the momentum equations. The target variables for subsequent equation discovery were the temporal derivatives $\partial u/\partial t$, $\partial v/\partial t$, and $\partial w/\partial t$. The final library comprised 26 distinct candidate terms, evaluated at all spatio-temporal points, including:
+\begin{itemize}
+    \item A constant term.
+    \item Non-linear advection terms: the components of $(\mathbf{u} \cdot \nabla)\mathbf{u}$, specifically $(\mathbf{u} \cdot \nabla)u$, $(\mathbf{u} \cdot \nabla)v$, and $(\mathbf{u} \cdot \nabla)w$.
+    \item Linear viscous terms: $\nabla^2 u$, $\nabla^2 v$, and $\nabla^2 w$.
+    \item Proxy terms for unmeasured pressure gradients and buoyancy forces, including:
+    \begin{itemize}
+        \item Gradients of normalized density: $\partial \rho'/\partial x$, $\partial \rho'/\partial y$, $\partial \rho'/\partial z$.
+        \item Gradients of kinetic energy: $\partial (u^2+v^2+w^2)/\partial x$, $\partial (u^2+v^2+w^2)/\partial y$, $\partial (u^2+v^2+w^2)/\partial z$.
+        \item Gradients of density perturbation squared: $\partial (\rho'^2)/\partial x$, $\partial (\rho'^2)/\partial y$, $\partial (\rho'^2)/\partial z$.
+        \item Gradients of divergence: $\partial (\nabla \cdot \mathbf{u})/\partial x$, $\partial (\nabla \cdot \mathbf{u})/\partial y$, $\partial (\nabla \cdot \mathbf{u})/\partial z$.
+    \end{itemize}
+    \item Cross-terms coupling velocity and density: $u\rho'$, $v\rho'$, $w\rho'$.
+    \item Additional density-weighted velocity gradient terms derived from $\rho' \nabla \mathbf{u}$.
+\end{itemize}
+As a final preparation step, all 26 candidate terms in the feature matrix $\mathbf{\Theta}$ were independently standardized. Each column of $\mathbf{\Theta}$ was transformed to have a mean of zero and a standard deviation of one across all spatio-temporal points, ensuring numerical stability and equitable contribution during subsequent sparse regression.
+
+\subsection{Preliminary kinematic viscosity estimation and momentum residual analysis}
+Prior to full equation discovery, a preliminary estimate of the kinematic viscosity, $\nu$, was obtained. This was achieved by performing a simple linear regression of the temporal derivatives ($\partial \mathbf{u}/\partial t$) against the Laplacian of the velocity components ($\nabla^2 \mathbf{u}$) across the entire domain and all time slices. The average slope obtained from these regressions served as an initial estimate for $\nu$.
+
+Using this estimated viscosity, momentum residuals ($R_u, R_v, R_w$) were computed for each velocity component. For the $u$-component, the residual was calculated as:
+\begin{equation*}
+    R_u = \frac{\partial u}{\partial t} + (\mathbf{u} \cdot \nabla) u - \nu \nabla^2 u
+\end{equation*}
+Similar equations were applied for $R_v$ and $R_w$. The spatial distribution of these residuals was analyzed using heatmaps and histograms to quantify their magnitude and spatial coherence. This analysis served as a crucial validation of the robustness of the derivative computations and provided unequivocal evidence for the significant role of unmeasured terms, such as the pressure gradient, in the system's dynamics, thereby reinforcing the necessity of including appropriate proxy terms in the feature library.
+
+\end{document}
+                

@@ -1,0 +1,18 @@
+# Large binary data files (too large for GitHub)
+*.npz
+*.npy
+*.pkl
+*.h5
+*.hdf5
+*.csv
+
+# parallelArXiv module working directory
+**/parallel_arxiv_output/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# macOS
+.DS_Store
